@@ -17,7 +17,7 @@ export function projectOwnerEnrolmentBannerItem(
     id: "project-owner-enrolment",
     variant: "info",
     icon: <UserCheckIcon />,
-    title: resolve(msg("Managed by {owner}", { owner: input.ownerTitle })),
+    title: resolve(msg`Managed by ${{ owner: input.ownerTitle }}`),
     description: resolve(msg("Enrols automatically. Dismiss to start unmanaged.")),
     dismissLabel: resolve(msg("Start unmanaged")),
     onDismiss: input.onOptOut,

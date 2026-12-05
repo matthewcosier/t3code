@@ -100,8 +100,8 @@ function ProjectOwnerPickerDialog({ request }: { readonly request: ProjectOwnerP
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to update project owner"),
-          description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
+          title: gt`Failed to update project owner`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         }),
       );
     }
@@ -119,7 +119,7 @@ function ProjectOwnerPickerDialog({ request }: { readonly request: ProjectOwnerP
       searchTerms: [project.title, project.workspaceRoot],
       title: project.title,
       ...(otherOwnerTitle
-        ? { description: gt("Currently owned by {owner}", { owner: otherOwnerTitle }) }
+        ? { description: gt`Currently owned by ${{ owner: otherOwnerTitle }}` }
         : {}),
       checked: isOwned,
       disabled: pendingProjectId === project.id,
@@ -149,23 +149,23 @@ function ProjectOwnerPickerDialog({ request }: { readonly request: ProjectOwnerP
       }}
     >
       <CommandDialogPopup
-        aria-label={gt("Set as project owner")}
+        aria-label={gt`Set as project owner`}
         className="overflow-hidden"
         onBackdropPointerDown={closeProjectOwnerPicker}
       >
         <CommandPaletteContent
-          aria-label={gt("Set as project owner")}
+          aria-label={gt`Set as project owner`}
           autoHighlight="always"
-          escapeLabel={gt("Done")}
-          footerActionLabel={gt("Toggle owner")}
+          escapeLabel={gt`Done`}
+          footerActionLabel={gt`Toggle owner`}
           footerTrailing={
             <CommandFooterAction onClick={closeProjectOwnerPicker}>
               <T>Done</T>
             </CommandFooterAction>
           }
           inputProps={{
-            "aria-label": gt("Search projects"),
-            placeholder: gt("Search projects..."),
+            "aria-label": gt`Search projects`,
+            placeholder: gt`Search projects...`,
             onKeyDown: (event) => {
               if (
                 event.defaultPrevented ||
@@ -202,7 +202,7 @@ function ProjectOwnerPickerDialog({ request }: { readonly request: ProjectOwnerP
                 ? [
                     {
                       value: "project-owner-projects",
-                      label: gt('Projects owned by "{thread}"', { thread: request.threadTitle }),
+                      label: gt`Projects owned by "${{ thread: request.threadTitle }}"`,
                       items,
                     },
                   ]
@@ -215,7 +215,7 @@ function ProjectOwnerPickerDialog({ request }: { readonly request: ProjectOwnerP
               if (item.kind !== "action") return;
               void item.run();
             }}
-            emptyStateMessage={gt("No matching projects.")}
+            emptyStateMessage={gt`No matching projects.`}
           />
         </CommandPaletteContent>
       </CommandDialogPopup>
