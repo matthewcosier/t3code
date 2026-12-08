@@ -1,10 +1,16 @@
+import {
+  joinableGroups,
+  openThreadGroupDialog,
+  ungrouped,
+  useSetThreadGroups,
+} from "../components/ThreadGroupDialog";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isThreadEligibleProjectOwner,
   recentProjectsForOwnerMenu,
 } from "@t3tools/client-runtime/state/project-owner";
-import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
+import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import { requestProjectOwnerPicker } from "../components/projectOwnerPickerState";
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
 import {
@@ -109,6 +115,7 @@ export function useThreadActionMenu(input: {
     setProjectOwner,
     detachThreadFromOwner,
   } = useThreadActions();
+  const setThreadGroups = useSetThreadGroups();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -167,11 +174,13 @@ export function useThreadActionMenu(input: {
         ? (readThreadShell(scopeThreadRef(threadRef.environmentId, thread.managedByThreadId))
             ?.title ?? m(msg("owner")))
         : null;
+    const groups = joinableGroups([thread]);
     const items = buildThreadActionMenuItems({
       canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
       canRename: onStartRename !== undefined,
+      ...(groups ? { grouped: !!thread.group, groups } : {}),
       branch: thread.branch ?? null,
       projectFilter: null,
       isPinned: thread.pinnedAt != null,
@@ -268,6 +277,12 @@ export function useThreadActionMenu(input: {
         }
         return;
       }
+      if (action.startsWith("group:")) {
+        // Read again: a group can be renamed or removed while the menu is open.
+        const group = joinableGroups([thread])?.find((g) => g.id === action.slice("group:".length));
+        if (group) void setThreadGroups([{ thread, group }]);
+        return;
+      }
       const reportFailure = async (
         title: string,
         run: () => Promise<AtomCommandResult<unknown, unknown>>,
@@ -278,6 +293,12 @@ export function useThreadActionMenu(input: {
         }
       };
       switch (action) {
+        case "group":
+          openThreadGroupDialog({ kind: "add", threads: [thread] });
+          return;
+        case "ungroup":
+          void setThreadGroups(ungrouped([thread]));
+          return;
         case "find":
           onFind?.(threadRef);
           return;

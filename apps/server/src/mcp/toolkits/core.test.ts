@@ -818,81 +818,82 @@ function scheduledTask(id: string, runtimeMode: "auto" | "full-access"): never {
   } as never;
 }
 
-it.effect.each(["t3_thread_interrupt", "t3_workflow_stop"])(
-  "a caller can use %s on a thread that runs above its own modes",
-  (toolName) =>
-    Effect.gen(function* () {
-      const server = yield* McpServer.McpServer;
-      const result = yield* server
-        .callTool({
-          name: toolName,
-          arguments: {
-            threadId: "full-access-thread",
-            ...(toolName === "t3_workflow_stop" ? { subagentId: "workflow-coordinator" } : {}),
-          },
-        })
-        .pipe(
-          Effect.provideService(McpInvocationContext.McpInvocationContext, clientScope("auto")),
-          Effect.provideService(McpSchema.McpServerClient, client),
-        );
-      expect(declaredFailure(result)).toBeUndefined();
-      expect(result.isError).not.toBe(true);
-    }).pipe(
-      Effect.provide(
-        layerOrchestratorToolkit.pipe(
-          Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-          Layer.provide(NodeCrypto.layer),
-          Layer.provide(
-            Layer.mock(ThreadManagement.ThreadManagementService)({
-              getThreadShell: () =>
-                Effect.succeed({
+it.effect.each([
+  { toolName: "t3_thread_interrupt", args: {} },
+  { toolName: "t3_workflow_stop", args: { subagentId: "workflow-coordinator" } },
+])("a caller can use $toolName on a thread that runs above its own modes", ({ toolName, args }) =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const result = yield* server
+      .callTool({
+        name: toolName,
+        arguments: {
+          threadId: "full-access-thread",
+          ...args,
+        },
+      })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, clientScope("auto")),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(declaredFailure(result)).toBeUndefined();
+    expect(result.isError).not.toBe(true);
+  }).pipe(
+    Effect.provide(
+      layerOrchestratorToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            getThreadShell: () =>
+              Effect.succeed({
+                projectId: "project-a",
+                deletedAt: null,
+                runtimeMode: "full-access",
+                interactionMode: "default",
+              } as never),
+            getProjectThreadRecords: () =>
+              Effect.succeed({
+                thread: {
+                  id: ThreadId.make("full-access-thread"),
                   projectId: "project-a",
-                  deletedAt: null,
                   runtimeMode: "full-access",
                   interactionMode: "default",
-                } as never),
-              getProjectThreadRecords: () =>
-                Effect.succeed({
-                  thread: {
-                    id: ThreadId.make("full-access-thread"),
-                    projectId: "project-a",
-                    runtimeMode: "full-access",
-                    interactionMode: "default",
-                    deletedAt: null,
-                  },
-                  runs: [],
-                } as never),
-              // A mode limit would let the orchestrator refuse the stop under the thread's lock.
-              stopWorkflow: () =>
-                Effect.gen(function* () {
-                  if ((yield* DispatchModeLimit) !== undefined) return yield* Effect.die("limited");
-                  return {} as never;
-                }),
-              interruptThread: () =>
-                Effect.gen(function* () {
-                  if ((yield* DispatchModeLimit) !== undefined) return yield* Effect.die("limited");
-                  return { type: "no_active_run" } as never;
-                }),
-            }),
-          ),
-          Layer.provide(ServerSettings.layerTest()),
-          Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
-          Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
-          Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
-          Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
-          Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-          Layer.provide(
-            Layer.merge(
-              Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-              HandoffTestkit.layerUnused,
-            ),
-          ),
-          Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
-          Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
-          Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
+                  deletedAt: null,
+                },
+                runs: [],
+              } as never),
+            // A mode limit would let the orchestrator refuse the stop under the thread's lock.
+            stopWorkflow: () =>
+              Effect.gen(function* () {
+                if ((yield* DispatchModeLimit) !== undefined) return yield* Effect.die("limited");
+                return {} as never;
+              }),
+            interruptThread: () =>
+              Effect.gen(function* () {
+                if ((yield* DispatchModeLimit) !== undefined) return yield* Effect.die("limited");
+                return { type: "no_active_run" } as never;
+              }),
+          }),
         ),
+        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
+        Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
+        Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
+        Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
+        Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
+        Layer.provide(
+          Layer.merge(
+            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+            HandoffTestkit.layerUnused,
+          ),
+        ),
+        Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
+        Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
+        Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
       ),
     ),
+  ),
 );
 
 it.effect(

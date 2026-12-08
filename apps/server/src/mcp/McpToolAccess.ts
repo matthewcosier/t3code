@@ -241,7 +241,8 @@ const assertTargets = Effect.fn("McpToolAccess.assertTargets")(function* (
       .getThreadShell(threadId)
       .pipe(Effect.mapError(unavailable));
     if (target !== null && target.deletedAt === null) {
-      if (modes === "within-limits") yield* assertTargetWithinLimits(caller.limits, target);
+      if (modes === "within-limits")
+        yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
       yield* assertSameLink(caller, target);
     }
   }

@@ -142,7 +142,9 @@ import Migration0128 from "./Migrations/128_RunRestartContinuationIndex.ts";
 import Migration0129 from "./Migrations/129_PendingSettleScripts.ts";
 import Migration0130 from "./Migrations/130_CleanMessageSearchIndex.ts";
 import Migration0131 from "./Migrations/131_WorkflowRunResultPreviews.ts";
-import Migration0132 from "./Migrations/132_ProjectionProjectsOwnerThread.ts";
+import Migration0132 from "./Migrations/132_DropCommandReceiptSequenceIndex.ts";
+import Migration0133 from "./Migrations/133_StripStoredToolOutputImageBytes.ts";
+import Migration0134 from "./Migrations/134_ProjectionProjectsOwnerThread.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -277,7 +279,9 @@ const migrationEntries = [
   [129, "PendingSettleScripts", Migration0129],
   [130, "CleanMessageSearchIndex", Migration0130],
   [131, "WorkflowRunResultPreviews", Migration0131],
-  [132, "ProjectionProjectsOwnerThread", Migration0132],
+  [132, "DropCommandReceiptSequenceIndex", Migration0132],
+  [133, "StripStoredToolOutputImageBytes", Migration0133],
+  [134, "ProjectionProjectsOwnerThread", Migration0134],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -362,7 +366,7 @@ export interface RunMigrationsOptions {
 }
 
 // Previous fork builds recorded idempotent ProjectionProjectsOwnerThread at an earlier tip id.
-// Drop that trailing fork row so upstream migrations using that id and 132 run cleanly.
+// Drop that trailing fork row so upstream migrations using that id and 134 run cleanly.
 const reconcileForkOwnerThreadMigration = Effect.fn("reconcileForkOwnerThreadMigration")(
   function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -373,7 +377,7 @@ const reconcileForkOwnerThreadMigration = Effect.fn("reconcileForkOwnerThreadMig
     yield* sql`
       DELETE FROM effect_sql_migrations
       WHERE name = 'ProjectionProjectsOwnerThread'
-        AND migration_id < 132
+        AND migration_id < 134
         AND migration_id = (SELECT MAX(migration_id) FROM effect_sql_migrations)
     `;
   },
