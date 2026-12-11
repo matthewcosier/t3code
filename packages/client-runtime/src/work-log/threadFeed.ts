@@ -1280,6 +1280,21 @@ function maxIsoTimestamp(left: string | null, right: string | null): string | nu
   return Date.parse(right) > Date.parse(left) ? right : left;
 }
 
+// Work cut short by Stop or a restart ends when it stopped, not when it started.
+function feedEntryEnd(entry: ThreadFeedEntry): string {
+  if (entry.type === "message") return entry.message.updatedAt;
+  if (entry.type !== "activity-group") return entry.createdAt;
+  return entry.activities.reduce((end, { createdAt, projectedItem: { item } }) => {
+    const activityEnd =
+      item.type !== "subagent" &&
+      item.completedAt &&
+      (item.status === "interrupted" || item.status === "cancelled")
+        ? DateTime.formatIso(item.completedAt)
+        : createdAt;
+    return maxIsoTimestamp(end, activityEnd) ?? end;
+  }, entry.createdAt);
+}
+
 function unsettledRunId(latestRun: ThreadFeedLatestRun | null): RunId | null {
   return threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
 }
@@ -1626,8 +1641,7 @@ function deriveThreadFeedRunFolds(
       );
     if (!hidesNonCompactionWork(group.entries)) continue;
     const latestRunMatches = latestRun?.runId === runId;
-    const lastEntryEnd =
-      lastEntry.type === "message" ? lastEntry.message.updatedAt : lastEntry.createdAt;
+    const lastEntryEnd = feedEntryEnd(lastEntry);
     const elapsedMs =
       latestRunMatches && latestRun.startedAt && latestRun.completedAt
         ? computeElapsedMs(latestRun.startedAt, latestRun.completedAt)
@@ -1662,9 +1676,7 @@ function deriveThreadFeedRunFolds(
         const entries = group.entries.slice(startIndex, group.steerSegments[index + 1]?.startIndex);
         const segmentMs = computeElapsedMs(
           steer.createdAt,
-          entries
-            .map((entry) => (entry.type === "message" ? entry.message.updatedAt : entry.createdAt))
-            .reduce<string | null>(maxIsoTimestamp, null) ?? steer.createdAt,
+          entries.map(feedEntryEnd).reduce<string | null>(maxIsoTimestamp, null) ?? steer.createdAt,
         );
         return {
           runId: steerFoldRunId(runId, steer.id),
@@ -2580,6 +2592,7 @@ function appendPresentedFeedEntry(
       failedRun,
       windowsHost,
       resolve,
+      locale,
     );
     cached = { activeRunId, isWorking, activeTail, failedRun, windowsHost, locale, rows };
     presentedActivityGroupsCache.set(entry, cached);
@@ -2599,6 +2612,7 @@ function appendActivityGroupRows(
   failedRun: boolean,
   windowsHost: boolean,
   resolve: M,
+  locale: string | undefined,
 ): void {
   const groupAnchorIdByActivityId = new Map<string, string>();
   let groupAnchorId: string | null = null;
@@ -2636,6 +2650,7 @@ function appendActivityGroupRows(
       activeTail && isTrailingRun,
       windowsHost,
       resolve,
+      locale,
     );
     const images = workEntriesViewedImages(groupableRun.map((activity) => activity.workEntry));
     if (images.length > 0) {
@@ -2679,6 +2694,7 @@ function appendToolGroupRows(
   activeTail: boolean,
   windowsHost: boolean,
   resolve: M,
+  locale: string | undefined,
 ): void {
   const expanded = expandedWorkGroupIds.has(groupId);
   const latestActiveActivity = activities.findLast(
@@ -2693,6 +2709,7 @@ function appendToolGroupRows(
   const groupSummary = summarizeToolGroup(
     activities.map((activity) => activity.workEntry),
     resolve,
+    locale,
   );
   const latestThought =
     live && !expanded
